@@ -27,6 +27,8 @@ La dirección completa (`fullAddress`) se forma automáticamente, separando por 
   - `schema.ts` — Esquema relacional normalizado en PostgreSQL con 14 tablas (`entidades_federativas`, `estados_formulario`, `unidades_medicas` con `CLUES UNIQUE`, `identificacion_unidades`, `direcciones_unidades`, `coordenadas_originales`, `historial_coordenadas`, `horarios_unidades`, `respuestas_formulario`, `fotografias_unidades`, `usuarios`, `administradores`, `historial_sincronizacion`, `auditoria_modificaciones`).
   - `index.ts` — Pool de conexiones `pg.Pool` (método por objeto usando `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`).
   - `queries.ts` — Consultas parametrizadas sin N+1, paginación del lado del servidor y transacciones idempotentes.
+- `src/components/UnitLocationMap.tsx` — Mapa **MapLibre GL** con estilo OpenFreeMap Positron, marcadores de GPS y de la CLUES capturada, línea de comparación y respaldo vectorial sin conexión.
+- `src/data/coordenadas_clues.json` — Coordenadas `latitud`/`longitud` por CLUES, generadas a partir del dataset operativo, para que la unidad aparezca en el mapa aun sin backend.
 - `src/lib/`
   - `offlineDb.ts` — Almacenamiento IndexedDB (`entidades_cache`, `unidades_cache`, `form_drafts`, `sync_queue`).
   - `syncManager.ts` — Sincronización automática e idempotente por `clientSubmissionId` al recuperar conectividad.

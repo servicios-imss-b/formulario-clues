@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import L from 'leaflet';
+import {
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  Popup,
+} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { Layers, MapPin, Navigation, WifiOff } from 'lucide-react';
 
 interface UnitLocationMapProps {
@@ -12,6 +18,8 @@ interface UnitLocationMapProps {
   nombreUnidad: string;
   isOnline: boolean;
 }
+
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 function haversineMeters(
   lat1: number,
@@ -29,6 +37,43 @@ function haversineMeters(
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+/** Polígono aproximado de un círculo de precisión en metros para MapLibre. */
+function circleGeoJSON(lng: number, lat: number, radiusMeters: number) {
+  const steps = 64;
+  const earthRadius = 6378137;
+  const coordinates: [number, number][] = [];
+
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = (i / steps) * Math.PI * 2;
+    const dx = radiusMeters * Math.cos(angle);
+    const dy = radiusMeters * Math.sin(angle);
+    const newLat = lat + (dy / earthRadius) * (180 / Math.PI);
+    const newLng =
+      lng +
+      (dx / (earthRadius * Math.cos((lat * Math.PI) / 180))) *
+        (180 / Math.PI);
+    coordinates.push([newLng, newLat]);
+  }
+
+  return {
+    type: 'Feature' as const,
+    properties: {},
+    geometry: {
+      type: 'Polygon' as const,
+      coordinates: [coordinates],
+    },
+  };
+}
+
 export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
   gpsLat,
   gpsLng,
@@ -40,7 +85,7 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
   isOnline,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
+  const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
   const [viewMode, setViewMode] = useState<'mapa' | 'vector'>(
     isOnline ? 'mapa' : 'vector'
@@ -65,90 +110,148 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
       mapInstanceRef.current = null;
     }
 
-    const map = L.map(mapContainerRef.current, {
-      center: [gpsLat, gpsLng],
+    setTilesFailed(false);
+
+    const center: [number, number] = hasCluesCoords && cluesLat !== null && cluesLng !== null
+      ? [cluesLng, cluesLat]
+      : [gpsLng, gpsLat];
+
+    const map = new MapLibreMap({
+      container: mapContainerRef.current,
+      style: MAP_STYLE,
+      center,
       zoom: 16,
-      zoomControl: true,
     });
     mapInstanceRef.current = map;
 
-    const tileLayer = L.tileLayer(
-      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {
-        attribution: '© OpenStreetMap',
-        maxZoom: 19,
-      }
-    );
+    map.addControl(new NavigationControl(), 'top-right');
 
-    let tileErrors = 0;
-    tileLayer.on('tileerror', () => {
-      tileErrors += 1;
-      if (tileErrors >= 3) {
-        setTilesFailed(true);
-      }
-    });
-    tileLayer.addTo(map);
-
-    // Marcador GPS detectado (Verde tecnológico luminoso)
-    const gpsIcon = L.divIcon({
-      className: 'custom-gps-pin',
-      html: `<div style="width:22px;height:22px;border-radius:50%;background:#22C55E;border:3px solid #002F2A;box-shadow:0 0 0 4px rgba(34,197,94,0.35);"></div>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
+    let mapErrors = 0;
+    map.on('error', () => {
+      mapErrors += 1;
+      if (mapErrors >= 3) setTilesFailed(true);
     });
 
-    L.marker([gpsLat, gpsLng], { icon: gpsIcon })
-      .addTo(map)
-      .bindPopup(
-        `<strong>Tu ubicación GPS actual</strong><br/>${gpsLat.toFixed(6)}, ${gpsLng.toFixed(6)}${
-          gpsAccuracy ? `<br/>Precisión: ±${Math.round(gpsAccuracy)} m` : ''
-        }`
-      )
-      .openPopup();
+    map.on('load', () => {
+      const gpsPopupHtml = `<strong>Tu ubicación GPS actual</strong><br/>${gpsLat.toFixed(
+        6
+      )}, ${gpsLng.toFixed(6)}${
+        gpsAccuracy ? `<br/>Precisión: ±${Math.round(gpsAccuracy)} m` : ''
+      }`;
 
-    if (gpsAccuracy && gpsAccuracy > 0 && gpsAccuracy < 5000) {
-      L.circle([gpsLat, gpsLng], {
-        radius: gpsAccuracy,
-        color: '#22C55E',
-        fillColor: '#22C55E',
-        fillOpacity: 0.12,
-        weight: 1.5,
-      }).addTo(map);
-    }
+      const gpsMarkerElement = document.createElement('span');
+      gpsMarkerElement.setAttribute('aria-label', 'Ubicación GPS actual');
+      gpsMarkerElement.style.cssText = `
+        display:block;
+        width:22px;
+        height:22px;
+        border-radius:50%;
+        background:#22C55E;
+        border:3px solid #002F2A;
+        box-shadow:0 0 0 4px rgba(34,197,94,0.35);
+        cursor:pointer;
+      `;
 
-    // Marcador CLUES registrada (Guinda institucional)
-    if (hasCluesCoords && cluesLat !== null && cluesLng !== null) {
-      const cluesIcon = L.divIcon({
-        className: 'custom-clues-pin',
-        html: `<div style="width:22px;height:22px;border-radius:4px;background:#611232;border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
-      });
+      new Marker({ element: gpsMarkerElement, anchor: 'center' })
+        .setLngLat([gpsLng, gpsLat])
+        .setPopup(
+          new Popup({ offset: 14 }).setHTML(gpsPopupHtml)
+        )
+        .addTo(map);
 
-      L.marker([cluesLat, cluesLng], { icon: cluesIcon })
-        .addTo(map)
-        .bindPopup(
-          `<strong>Ubicación registrada CLUES ${clues}</strong><br/>${nombreUnidad}<br/>${cluesLat.toFixed(6)}, ${cluesLng.toFixed(6)}`
+      if (gpsAccuracy && gpsAccuracy > 0 && gpsAccuracy < 5000) {
+        map.addSource('gps-accuracy', {
+          type: 'geojson',
+          data: circleGeoJSON(gpsLng, gpsLat, gpsAccuracy),
+        });
+        map.addLayer({
+          id: 'gps-accuracy-fill',
+          type: 'fill',
+          source: 'gps-accuracy',
+          paint: {
+            'fill-color': '#22C55E',
+            'fill-opacity': 0.12,
+          },
+        });
+        map.addLayer({
+          id: 'gps-accuracy-line',
+          type: 'line',
+          source: 'gps-accuracy',
+          paint: {
+            'line-color': '#22C55E',
+            'line-width': 1.5,
+          },
+        });
+      }
+
+      if (hasCluesCoords && cluesLat !== null && cluesLng !== null) {
+        const cluesPopupHtml = `<strong>Ubicación registrada CLUES ${escapeHtml(
+          clues
+        )}</strong><br/>${escapeHtml(nombreUnidad)}<br/>${cluesLat.toFixed(
+          6
+        )}, ${cluesLng.toFixed(6)}`;
+
+        const cluesMarkerElement = document.createElement('span');
+        cluesMarkerElement.setAttribute(
+          'aria-label',
+          `Ubicación registrada de la CLUES ${clues}`
         );
+        cluesMarkerElement.style.cssText = `
+          display:block;
+          width:22px;
+          height:22px;
+          border-radius:4px;
+          background:#611232;
+          border:3px solid #FFFFFF;
+          box-shadow:0 2px 8px rgba(0,0,0,0.4);
+          cursor:pointer;
+        `;
 
-      L.polyline(
-        [
-          [gpsLat, gpsLng],
-          [cluesLat, cluesLng],
-        ],
-        {
-          color: '#A57F2C',
-          dashArray: '6,6',
-          weight: 2,
-        }
-      ).addTo(map);
+        new Marker({ element: cluesMarkerElement, anchor: 'center' })
+          .setLngLat([cluesLng, cluesLat])
+          .setPopup(
+            new Popup({ offset: 14 }).setHTML(cluesPopupHtml)
+          )
+          .addTo(map);
 
-      const bounds = L.latLngBounds([
-        [gpsLat, gpsLng],
-        [cluesLat, cluesLng],
-      ]);
-      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 17 });
-    }
+        map.addSource('gps-clues-route', {
+          type: 'geojson',
+          data: {
+            type: 'Feature',
+            properties: {},
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [gpsLng, gpsLat],
+                [cluesLng, cluesLat],
+              ],
+            },
+          },
+        });
+        map.addLayer({
+          id: 'gps-clues-line',
+          type: 'line',
+          source: 'gps-clues-route',
+          paint: {
+            'line-color': '#A57F2C',
+            'line-width': 2,
+            'line-dasharray': [2, 2],
+          },
+        });
+
+        map.fitBounds(
+          [
+            [Math.min(gpsLng, cluesLng), Math.min(gpsLat, cluesLat)],
+            [Math.max(gpsLng, cluesLng), Math.max(gpsLat, cluesLat)],
+          ],
+          { padding: 48, maxZoom: 17, duration: 0 }
+        );
+      } else {
+        map.jumpTo({ center: [gpsLng, gpsLat], zoom: 17 });
+      }
+    });
+
+    requestAnimationFrame(() => map.resize());
 
     return () => {
       map.remove();

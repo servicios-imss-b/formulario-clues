@@ -91,6 +91,21 @@ export default defineConfig(() => {
                 },
               },
             },
+            {
+              // Estilo, sprites, fuentes y mosaicos de OpenFreeMap (MapLibre).
+              urlPattern: /^https:\/\/(?:tiles|fonts)\.openfreemap\.org\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'openfreemap-cache',
+                expiration: {
+                  maxEntries: 500,
+                  maxAgeSeconds: 60 * 60 * 24 * 14,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
           ],
         },
         devOptions: {

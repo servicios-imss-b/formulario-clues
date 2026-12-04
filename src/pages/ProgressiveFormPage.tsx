@@ -221,7 +221,14 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
                 telefono: '8002981150',
                 sitioWeb: 'https://imssbienestar.gob.mx/',
               },
-              coordenadasOriginales: null,
+              coordenadasOriginales:
+                datos.latitud !== null && datos.longitud !== null
+                  ? {
+                      latitud: datos.latitud,
+                      longitud: datos.longitud,
+                      fuente: 'catalogo_clues',
+                    }
+                  : null,
               horarios: [],
             };
             if (active) setCatalogoLocal(true);
@@ -235,6 +242,29 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
           );
           return;
         }
+
+        // Completa las coordenadas originales con el catálogo local de CLUES
+        // (columnas latitud/longitud del dataset) cuando el backend o el
+        // paquete offline no las incluyan.
+        const catalogoUnidad = getUnidadCatalogo(fetched.clues);
+        const catalogoLat = catalogoUnidad?.latitud;
+        const catalogoLng = catalogoUnidad?.longitud;
+        if (
+          catalogoLat != null &&
+          catalogoLng != null &&
+          (fetched.coordenadasOriginales?.latitud == null ||
+            fetched.coordenadasOriginales?.longitud == null)
+        ) {
+          fetched = {
+            ...fetched,
+            coordenadasOriginales: {
+              latitud: catalogoLat,
+              longitud: catalogoLng,
+              fuente: fetched.coordenadasOriginales?.fuente || 'catalogo_clues',
+            },
+          };
+        }
+
         setUnidad(fetched);
 
         const savedDraft = await getFormDraft(fetched.clues);
@@ -263,6 +293,15 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
               ? { ...savedDraft.direccion, claveEntidad: initial.direccion.claveEntidad,
                   claveMunicipio: initial.direccion.claveMunicipio, municipio: initial.direccion.municipio }
               : savedDraft.direccion,
+            coordenadas: {
+              ...savedDraft.coordenadas,
+              latitudOriginal:
+                savedDraft.coordenadas.latitudOriginal ??
+                initial.coordenadas.latitudOriginal,
+              longitudOriginal:
+                savedDraft.coordenadas.longitudOriginal ??
+                initial.coordenadas.longitudOriginal,
+            },
           });
           setRestoredDraftBanner(true);
         } else {

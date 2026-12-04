@@ -1,0 +1,11 @@
+{
+  "name": "Georreferenciación de Unidades Médicas",
+  "description": "Plataforma nacional PWA para captura, validación GPS, fotografía de fachada y georreferenciación de unidades médicas mediante CLUES.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

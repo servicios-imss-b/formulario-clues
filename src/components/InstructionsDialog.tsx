@@ -28,7 +28,7 @@ const steps = [
     image: entidadImage,
     alt: 'Selección de entidad federativa con el filtro y las tarjetas de Baja California.',
     tips: [
-      'Busca la entidad donde se encuentra tu unidad; puedes usar «Filtrar entidad».',
+      'Escribe el nombre o la clave de tu entidad en «Filtrar entidad» para mostrar sus tarjetas. Si borras la búsqueda, las tarjetas se ocultan.',
       'Toca su tarjeta o «Buscar CLUES». Una entidad cerrada no permite capturar.',
     ],
   },
@@ -47,7 +47,7 @@ const steps = [
     image: identificacionImage,
     alt: 'Datos institucionales con la confirmación Sí o No de la CLUES.',
     tips: [
-      'Revisa CLUES, clave de institución, clave INEGI del estado, nombre de unidad, tipología, tipo de establecimiento y estatus de operación.',
+      'Revisa CLUES, clave de institución, clave INEGI del estado, nombre de unidad, tipología y estatus de operación.',
       'En cada campo toca «Confirmo este dato». Elige «Sí» si es correcto, o «No» para borrar el valor y escribir el correcto; después confírmalo nuevamente.',
       'Completa los datos obligatorios marcados con *. Los confirmados se guardan en «Datos confirmados», donde puedes volver a revisarlos.',
       'Corregir la CLUES no cambia la unidad seleccionada: la clave original se conserva como referencia.',
@@ -58,7 +58,7 @@ const steps = [
     image: vialidadImage,
     alt: 'Campos de número exterior, tipo de vialidad y nombre de la vialidad.',
     tips: [
-      'Captura el número exterior, el tipo de vialidad (por ejemplo, Calle o Avenida) y su nombre.',
+      'Revisa el número exterior, el tipo de vialidad (por ejemplo, Calle o Avenida) y su nombre. Se precargan desde el catálogo cuando están disponibles; completa los faltantes y corrige los errores.',
       'Confirma cada campo. El número exterior es opcional; si no aplica, puedes confirmarlo vacío.',
       'Toca «Continuar» para pasar al asentamiento.',
     ],
@@ -68,7 +68,7 @@ const steps = [
     image: asentamientoImage,
     alt: 'Campos de tipo de asentamiento, asentamiento y código postal.',
     tips: [
-      'Indica el tipo de asentamiento (por ejemplo, Colonia), su nombre y el código postal de cinco dígitos.',
+      'Revisa el tipo de asentamiento (por ejemplo, Colonia), su nombre y el código postal de cinco dígitos. Se precargan desde el catálogo cuando están disponibles; completa los faltantes.',
       'No copies los datos de las imágenes: son ejemplos. Confirma los que realmente correspondan a tu unidad.',
     ],
   },

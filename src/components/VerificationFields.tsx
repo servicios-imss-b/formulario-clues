@@ -24,7 +24,6 @@ export const verificationSteps: Field[][] = [
     { section: 'identificacion', key: 'claveInegiEstado', label: 'Clave INEGI del estado (letras)', required: true },
     { section: 'identificacion', key: 'nombreUnidad', label: 'Nombre de la unidad', required: true },
     { section: 'identificacion', key: 'nombreTipologia', label: 'Nombre de tipología', required: true },
-    { section: 'identificacion', key: 'nombreTipoEstablecimiento', label: 'Nombre tipo establecimiento', required: true },
     { section: 'identificacion', key: 'estatusOperacion', label: 'Estatus de operación', required: true },
   ],
   [

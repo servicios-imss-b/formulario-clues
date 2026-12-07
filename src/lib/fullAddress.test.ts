@@ -75,3 +75,16 @@ test('muestra la dirección compuesta para confirmarla', () => {
   assert.match(html, /12, Calle Principal, Colonia Centro, 001, Ensenada, 02, Baja California/);
   assert.match(html, /Confirmo esta dirección/);
 });
+
+test('no muestra el tipo de establecimiento de un borrador anterior, confirmado o pendiente', () => {
+  for (const confirmed of [false, true]) {
+    const form = draft();
+    form.identificacion.nombreTipoEstablecimiento = 'TIPO LEGADO';
+    form.verificaciones = { 'identificacion.nombreTipoEstablecimiento': confirmed };
+    const html = renderToStaticMarkup(createElement(VerificationFields, {
+      draft: form, step: 0, onChange: () => {},
+    }));
+    assert.doesNotMatch(html, /Nombre tipo establecimiento|TIPO LEGADO/);
+    assert.match(html, /Nombre de tipología/);
+  }
+});

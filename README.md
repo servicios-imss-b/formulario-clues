@@ -8,6 +8,8 @@ El logo oficial de IMSS Bienestar se almacena en `src/assets/imb_b.svg` para fun
 
 En el encabezado, el planeta giratorio junto a **Instrucciones** abre una guía de llenado con once capturas reales de ejemplo, desde los datos del capturista hasta la fotografía de fachada. Incluye navegación por pasos, selector de sección e imágenes ampliables, sin modificar el avance del formulario. El planeta y las capturas usan recursos locales incluidos en la PWA.
 
+La identificación institucional solicita seis datos: CLUES, clave de institución, clave INEGI del estado, nombre de unidad, tipología y estatus de operación. «Nombre tipo establecimiento» ya no se pregunta ni requiere confirmación para finalizar; sus valores anteriores se conservan por compatibilidad con los borradores y el backend.
+
 En cada entidad, al activar el buscador aparece una lista desplazable de unidades. El catálogo local permite buscar por CLUES, nombre de unidad o municipio. Cada resultado muestra la CLUES y el nombre; al seleccionarlo se abre el formulario, salvo que la unidad o la entidad estén bloqueadas.
 
 Para acceder a entidades o capturas se solicita nombre completo y correo del capturista. Son datos declarados, no autenticados: no prueban la identidad ni la titularidad del correo. Se recuerdan en IndexedDB de ese dispositivo y pueden cambiarse desde entidades o la cola. Cada borrador y captura conserva su propio capturista, incluso si se cambia el perfil; los borradores de otra persona no se pueden editar con el perfil actual. Las capturas anteriores sin autor requieren confirmación explícita para asignarlas antes de sincronizar.

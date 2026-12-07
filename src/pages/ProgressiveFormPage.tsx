@@ -596,8 +596,6 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
         return 'El nombre oficial de la unidad es obligatorio.';
       if (!draft.identificacion.nombreTipologia.trim())
         return 'El nombre de tipología es obligatorio.';
-      if (!draft.identificacion.nombreTipoEstablecimiento.trim())
-        return 'El tipo de establecimiento es obligatorio.';
     }
 
     if (step === 4) {

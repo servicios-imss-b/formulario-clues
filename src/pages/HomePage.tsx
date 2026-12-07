@@ -146,50 +146,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* Pasos del proceso en campo */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-[#D9A935] bg-white/70 p-5">
-            <div className="text-xs font-semibold text-[#A57F2C]">
-              01 · Localización
-            </div>
-            <h2 className="mt-1.5 font-editorial text-lg font-semibold text-[#002F2A]">
-              Búsqueda por CLUES
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-              Selecciona tu entidad federativa y encuentra tu unidad médica con
-              autocompletado rápido, incluso sin conexión.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#D9A935] bg-white/70 p-5">
-            <div className="text-xs font-semibold text-[#A57F2C]">
-              02 · Validación GPS
-            </div>
-            <h2 className="mt-1.5 font-editorial text-lg font-semibold text-[#002F2A]">
-              Confirmación en mapa
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-              Compara las coordenadas del catálogo con tu GPS actual y corrige
-              la ubicación conservando auditoría original.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#D9A935] bg-white/70 p-5">
-            <div className="text-xs font-semibold text-[#A57F2C]">
-              03 · Evidencia
-            </div>
-            <h2 className="mt-1.5 font-editorial text-lg font-semibold text-[#002F2A]">
-              Fachada y bloqueo
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-              Toma la fotografía de fachada optimizada en WebP y confirma el
-              registro único para evitar duplicados.
-            </p>
-          </div>
-        </div>
-
-      </section>
     </div>
   );
 };

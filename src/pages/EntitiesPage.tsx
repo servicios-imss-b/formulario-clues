@@ -25,26 +25,21 @@ export const EntitiesPage: React.FC<EntitiesPageProps> = ({
   onBack,
 }) => {
   const [search, setSearch] = useState('');
-  const [filtro, setFiltro] = useState<'todas' | 'habilitadas' | 'con_datos'>(
-    'todas'
-  );
   const [downloadingClave, setDownloadingClave] = useState<string | null>(null);
   const [downloadedClaves, setDownloadedClaves] = useState<Record<string, number>>({});
   const [downloadMsg, setDownloadMsg] = useState<string | null>(null);
+  const query = search.trim().toLowerCase();
 
   const filtradas = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    if (!query) return [];
     return entidades.filter((e) => {
-      if (filtro === 'habilitadas' && !e.habilitado) return false;
-      if (filtro === 'con_datos' && e.totalUnidades === 0) return false;
-      if (!q) return true;
       return (
-        e.nombre.toLowerCase().includes(q) ||
-        e.claveEntidad.includes(q) ||
-        e.claveInegiEstado.toLowerCase().includes(q)
+        e.nombre.toLowerCase().includes(query) ||
+        e.claveEntidad.toLowerCase().includes(query) ||
+        e.claveInegiEstado.toLowerCase().includes(query)
       );
     });
-  }, [entidades, search, filtro]);
+  }, [entidades, query]);
 
   const handleDownloadOffline = async (
     evt: React.MouseEvent,
@@ -115,41 +110,9 @@ export const EntitiesPage: React.FC<EntitiesPageProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setFiltro('todas')}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
-                filtro === 'todas'
-                  ? 'bg-white text-[#002F2A] shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Todas ({entidades.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltro('habilitadas')}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
-                filtro === 'habilitadas'
-                  ? 'bg-white text-[#002F2A] shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Habilitadas
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltro('con_datos')}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-colors whitespace-nowrap ${
-                filtro === 'con_datos'
-                  ? 'bg-white text-[#002F2A] shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Con catálogo
-            </button>
-          </div>
+          <span className="self-center whitespace-nowrap text-xs font-medium text-white/90">
+            {entidades.length} entidades
+          </span>
         </div>
       </div>
 
@@ -162,7 +125,11 @@ export const EntitiesPage: React.FC<EntitiesPageProps> = ({
         </div>
       )}
 
-      {loading ? (
+      {!query ? (
+        <p role="status" className="rounded-xl border border-white/20 bg-[#0A3A33]/70 px-4 py-3 text-sm text-white">
+          Escribe el nombre o la clave de una entidad en el buscador para ver sus tarjetas.
+        </p>
+      ) : loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {Array.from({ length: 12 }).map((_, idx) => (
             <div
@@ -176,6 +143,10 @@ export const EntitiesPage: React.FC<EntitiesPageProps> = ({
             </div>
           ))}
         </div>
+      ) : filtradas.length === 0 ? (
+        <p role="status" className="rounded-xl border border-white/20 bg-[#0A3A33]/70 px-4 py-3 text-sm text-white">
+          No se encontraron entidades para «{search.trim()}».
+        </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtradas.map((entidad) => {

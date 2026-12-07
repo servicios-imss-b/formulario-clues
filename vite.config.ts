@@ -138,6 +138,12 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id: string) {
+            if (id.includes('node_modules/three/')) {
+              return 'three';
+            }
+            if (id.includes('node_modules/maplibre-gl')) {
+              return 'maplibre';
+            }
             if (id.includes('node_modules/leaflet')) {
               return 'maps';
             }

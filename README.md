@@ -6,6 +6,8 @@ Al cargar la aplicación se reproduce el video de presentación sin sonido, con 
 
 El logo oficial de IMSS Bienestar se almacena en `src/assets/imb_b.svg` para funcionar sin conexión; se muestra en blanco sobre una tarjeta verde translúcida en la presentación y en blanco en el encabezado.
 
+En el encabezado, el planeta giratorio junto a **Instrucciones** abre una guía de llenado con once capturas reales de ejemplo, desde los datos del capturista hasta la fotografía de fachada. Incluye navegación por pasos, selector de sección e imágenes ampliables, sin modificar el avance del formulario. El planeta y las capturas usan recursos locales incluidos en la PWA.
+
 En cada entidad, al activar el buscador aparece una lista desplazable de unidades. El catálogo local permite buscar por CLUES, nombre de unidad o municipio. Cada resultado muestra la CLUES y el nombre; al seleccionarlo se abre el formulario, salvo que la unidad o la entidad estén bloqueadas.
 
 Para acceder a entidades o capturas se solicita nombre completo y correo del capturista. Son datos declarados, no autenticados: no prueban la identidad ni la titularidad del correo. Se recuerdan en IndexedDB de ese dispositivo y pueden cambiarse desde entidades o la cola. Cada borrador y captura conserva su propio capturista, incluso si se cambia el perfil; los borradores de otra persona no se pueden editar con el perfil actual. Las capturas anteriores sin autor requieren confirmación explícita para asignarlas antes de sincronizar.
@@ -27,7 +29,7 @@ La dirección completa (`fullAddress`) se forma automáticamente, separando por 
   - `schema.ts` — Esquema relacional normalizado en PostgreSQL con 14 tablas (`entidades_federativas`, `estados_formulario`, `unidades_medicas` con `CLUES UNIQUE`, `identificacion_unidades`, `direcciones_unidades`, `coordenadas_originales`, `historial_coordenadas`, `horarios_unidades`, `respuestas_formulario`, `fotografias_unidades`, `usuarios`, `administradores`, `historial_sincronizacion`, `auditoria_modificaciones`).
   - `index.ts` — Pool de conexiones `pg.Pool` (método por objeto usando `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`).
   - `queries.ts` — Consultas parametrizadas sin N+1, paginación del lado del servidor y transacciones idempotentes.
-- `src/components/UnitLocationMap.tsx` — Mapa **MapLibre GL** con estilo OpenFreeMap Positron, marcadores de GPS y de la CLUES capturada, línea de comparación y respaldo vectorial sin conexión.
+- `src/components/UnitLocationMap.tsx` — Mapa **MapLibre GL** con estilo OpenFreeMap Positron, centrado en la ubicación registrada de la CLUES antes de activar el GPS. Compara ambos puntos, precisión y distancia; informa errores de carga sin sustituir el mapa por un respaldo vectorial. El marcador circular de la unidad usa `nivel_atencion`: primer nivel `#1E5B4F`, segundo `#9B2247`, tercero `#611232` y no aplica `#98989A`; el GPS conserva su verde luminoso.
 - `src/data/coordenadas_clues.json` — Coordenadas `latitud`/`longitud` por CLUES, generadas a partir del dataset operativo, para que la unidad aparezca en el mapa aun sin backend.
 - `src/lib/`
   - `offlineDb.ts` — Almacenamiento IndexedDB (`entidades_cache`, `unidades_cache`, `form_drafts`, `sync_queue`).

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,6 +9,8 @@ import {
 import type { ConnectionHealth } from '../hooks/useOnlineStatus';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ImssBienestarLogo } from './ImssBienestarLogo';
+import { MiniGlobe } from './MiniGlobe';
+import { InstructionsDialog } from './InstructionsDialog';
 
 interface HeaderProps {
   route: string;
@@ -27,6 +29,7 @@ export const ConnectionHeader: React.FC<HeaderProps> = ({
   syncingNow,
   onManualSync,
 }) => {
+  const [showInstructions, setShowInstructions] = useState(false);
   const statusConfig = {
     verde: {
       label: 'Conectado y sincronizado',
@@ -60,19 +63,24 @@ export const ConnectionHeader: React.FC<HeaderProps> = ({
   const StatusIcon = statusConfig.Icon;
 
   return (
+    <>
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0A3A33] shadow-sm">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
         {/* Zona 1: Marca institucional */}
-        <button
-          type="button"
-          onClick={() => onNavigate('/')}
-          className="inline-flex min-w-0 flex-1 items-center gap-2 text-left text-white hover:opacity-80 transition-opacity md:flex-none"
-        >
-          <ImssBienestarLogo decorative className="w-16 text-white sm:w-20 lg:w-24" />
-          <span className="font-editorial truncate whitespace-nowrap text-xs font-semibold tracking-tight sm:text-base lg:text-lg">
-            CLUES Georreferenciación
-          </span>
-        </button>
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-white">
+          <button type="button" onClick={() => onNavigate('/')} aria-label="Ir al inicio" className="shrink-0 hover:opacity-80">
+            <ImssBienestarLogo decorative className="w-16 text-white sm:w-20 lg:w-24" />
+          </button>
+          <button type="button" onClick={() => setShowInstructions(true)}
+            aria-label="Abrir instrucciones de llenado" aria-haspopup="dialog"
+            aria-expanded={showInstructions} aria-controls="filling-instructions"
+            className="inline-flex min-w-0 items-center gap-1 text-left hover:opacity-80 sm:gap-2">
+            <MiniGlobe />
+            <span className="truncate whitespace-nowrap font-editorial text-xs font-semibold tracking-tight sm:text-base lg:text-lg">
+              Instrucciones
+            </span>
+          </button>
+        </div>
 
         {/* Zona 2: Enlaces de navegación limpia */}
         <nav className="hidden md:flex items-center gap-2 text-xs font-medium text-white/80 lg:gap-6 lg:text-sm">
@@ -150,5 +158,7 @@ export const ConnectionHeader: React.FC<HeaderProps> = ({
         </div>
       </div>
     </header>
+    {showInstructions && <InstructionsDialog onClose={() => setShowInstructions(false)} />}
+    </>
   );
 };

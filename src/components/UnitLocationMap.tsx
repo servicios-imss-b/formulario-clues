@@ -1,25 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Map as MapLibreMap,
-  Marker,
-  NavigationControl,
-  Popup,
-} from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import { Layers, MapPin, Navigation, WifiOff } from 'lucide-react';
+import maplibregl from 'maplibre-gl';
+import { MapPin, Navigation, WifiOff } from 'lucide-react';
 
 interface UnitLocationMapProps {
-  gpsLat: number;
-  gpsLng: number;
+  gpsLat: number | null;
+  gpsLng: number | null;
   gpsAccuracy: number | null;
   cluesLat: number | null;
   cluesLng: number | null;
   clues: string;
   nombreUnidad: string;
-  isOnline: boolean;
+  nivelAtencion: string | null;
 }
 
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const coloresPorNivel: Record<string, string> = {
+  'NO APLICA': '#98989A',
+  'PRIMER NIVEL': '#1E5B4F',
+  'SEGUNDO NIVEL': '#9B2247',
+  'TERCER NIVEL': '#611232',
+};
 
 function haversineMeters(
   lat1: number,
@@ -37,43 +36,6 @@ function haversineMeters(
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-/** Polígono aproximado de un círculo de precisión en metros para MapLibre. */
-function circleGeoJSON(lng: number, lat: number, radiusMeters: number) {
-  const steps = 64;
-  const earthRadius = 6378137;
-  const coordinates: [number, number][] = [];
-
-  for (let i = 0; i <= steps; i += 1) {
-    const angle = (i / steps) * Math.PI * 2;
-    const dx = radiusMeters * Math.cos(angle);
-    const dy = radiusMeters * Math.sin(angle);
-    const newLat = lat + (dy / earthRadius) * (180 / Math.PI);
-    const newLng =
-      lng +
-      (dx / (earthRadius * Math.cos((lat * Math.PI) / 180))) *
-        (180 / Math.PI);
-    coordinates.push([newLng, newLat]);
-  }
-
-  return {
-    type: 'Feature' as const,
-    properties: {},
-    geometry: {
-      type: 'Polygon' as const,
-      coordinates: [coordinates],
-    },
-  };
-}
-
 export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
   gpsLat,
   gpsLng,
@@ -82,183 +44,159 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
   cluesLng,
   clues,
   nombreUnidad,
-  isOnline,
+  nivelAtencion,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<MapLibreMap | null>(null);
-  const [tilesFailed, setTilesFailed] = useState(false);
-  const [viewMode, setViewMode] = useState<'mapa' | 'vector'>(
-    isOnline ? 'mapa' : 'vector'
-  );
+  const [mapError, setMapError] = useState<string | null>(null);
+  const colorNivel = coloresPorNivel[nivelAtencion ?? ''] ?? '#98989A';
+  const etiquetaNivel = nivelAtencion || 'Nivel de atención sin dato';
 
+  const hasGpsCoords =
+    gpsLat !== null &&
+    gpsLng !== null &&
+    Number.isFinite(gpsLat) &&
+    Number.isFinite(gpsLng);
   const hasCluesCoords =
     cluesLat !== null &&
     cluesLng !== null &&
-    !Number.isNaN(cluesLat) &&
-    !Number.isNaN(cluesLng);
+    Number.isFinite(cluesLat) &&
+    Number.isFinite(cluesLng);
 
   const distanceMeters = useMemo(() => {
-    if (!hasCluesCoords || cluesLat === null || cluesLng === null) return null;
+    if (!hasGpsCoords || gpsLat === null || gpsLng === null ||
+        !hasCluesCoords || cluesLat === null || cluesLng === null) return null;
     return haversineMeters(gpsLat, gpsLng, cluesLat, cluesLng);
-  }, [gpsLat, gpsLng, cluesLat, cluesLng, hasCluesCoords]);
+  }, [gpsLat, gpsLng, cluesLat, cluesLng, hasGpsCoords, hasCluesCoords]);
 
   useEffect(() => {
-    if (viewMode !== 'mapa' || !mapContainerRef.current) return;
-
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.remove();
-      mapInstanceRef.current = null;
-    }
-
-    setTilesFailed(false);
+    if (!mapContainerRef.current) return;
 
     const center: [number, number] = hasCluesCoords && cluesLat !== null && cluesLng !== null
       ? [cluesLng, cluesLat]
-      : [gpsLng, gpsLat];
+      : hasGpsCoords && gpsLat !== null && gpsLng !== null
+        ? [gpsLng, gpsLat]
+        : [-102, 23.5];
+    setMapError(null);
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: mapContainerRef.current,
+        style: 'https://tiles.openfreemap.org/styles/positron',
+        center,
+        zoom: hasGpsCoords || hasCluesCoords ? 16 : 4.8,
+      });
+    } catch (error) {
+      console.error('No se pudo iniciar el mapa MapLibre:', error);
+      setMapError('No se pudo iniciar el mapa. Comprueba que tu navegador admita WebGL y tenga la aceleración gráfica disponible.');
+      return;
+    }
 
-    const map = new MapLibreMap({
-      container: mapContainerRef.current,
-      style: MAP_STYLE,
-      center,
-      zoom: 16,
-    });
-    mapInstanceRef.current = map;
+    map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    const onError = (event: maplibregl.ErrorEvent) => {
+      console.warn('Error al cargar el mapa MapLibre:', event.error);
+      setMapError('No se pudo cargar parte del mapa. Revisa tu conexión a internet; esto no impide intentar obtener las coordenadas del dispositivo.');
+    };
+    map.on('error', onError);
+    const markers: maplibregl.Marker[] = [];
 
-    map.addControl(new NavigationControl(), 'top-right');
-
-    let mapErrors = 0;
-    map.on('error', () => {
-      mapErrors += 1;
-      if (mapErrors >= 3) setTilesFailed(true);
-    });
-
-    map.on('load', () => {
-      const gpsPopupHtml = `<strong>Tu ubicación GPS actual</strong><br/>${gpsLat.toFixed(
-        6
-      )}, ${gpsLng.toFixed(6)}${
-        gpsAccuracy ? `<br/>Precisión: ±${Math.round(gpsAccuracy)} m` : ''
-      }`;
-
-      const gpsMarkerElement = document.createElement('span');
-      gpsMarkerElement.setAttribute('aria-label', 'Ubicación GPS actual');
-      gpsMarkerElement.style.cssText = `
-        display:block;
-        width:22px;
-        height:22px;
-        border-radius:50%;
-        background:#22C55E;
-        border:3px solid #002F2A;
-        box-shadow:0 0 0 4px rgba(34,197,94,0.35);
-        cursor:pointer;
-      `;
-
-      new Marker({ element: gpsMarkerElement, anchor: 'center' })
+    if (hasGpsCoords && gpsLat !== null && gpsLng !== null) {
+      const element = document.createElement('span');
+      element.className = 'custom-gps-pin';
+      element.setAttribute('aria-label', 'Tu ubicación GPS actual');
+      element.style.cssText = 'display:block;width:22px;height:22px;border-radius:50%;background:#22C55E;border:3px solid #002F2A;box-shadow:0 0 0 4px rgba(34,197,94,0.35);';
+      const popup = new maplibregl.Popup({ offset: 16 }).setText(
+        `Tu ubicación GPS actual: ${gpsLat.toFixed(6)}, ${gpsLng.toFixed(6)}${
+          gpsAccuracy ? ` · Precisión: ±${Math.round(gpsAccuracy)} m` : ''
+        }`
+      );
+      const marker = new maplibregl.Marker({ element })
         .setLngLat([gpsLng, gpsLat])
-        .setPopup(
-          new Popup({ offset: 14 }).setHTML(gpsPopupHtml)
-        )
+        .setPopup(popup)
         .addTo(map);
+      marker.togglePopup();
+      markers.push(marker);
+    }
 
-      if (gpsAccuracy && gpsAccuracy > 0 && gpsAccuracy < 5000) {
-        map.addSource('gps-accuracy', {
-          type: 'geojson',
-          data: circleGeoJSON(gpsLng, gpsLat, gpsAccuracy),
-        });
-        map.addLayer({
-          id: 'gps-accuracy-fill',
-          type: 'fill',
-          source: 'gps-accuracy',
-          paint: {
-            'fill-color': '#22C55E',
-            'fill-opacity': 0.12,
-          },
-        });
-        map.addLayer({
-          id: 'gps-accuracy-line',
-          type: 'line',
-          source: 'gps-accuracy',
-          paint: {
-            'line-color': '#22C55E',
-            'line-width': 1.5,
-          },
-        });
+    if (hasCluesCoords && cluesLat !== null && cluesLng !== null) {
+      const element = document.createElement('span');
+      element.className = 'custom-clues-pin';
+      element.setAttribute('aria-label', `Ubicación registrada CLUES ${clues} · ${etiquetaNivel}`);
+      element.style.cssText = `display:block;width:22px;height:22px;border-radius:50%;background:${colorNivel};border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.4);`;
+      markers.push(new maplibregl.Marker({ element })
+        .setLngLat([cluesLng, cluesLat])
+        .setPopup(new maplibregl.Popup({ offset: 16 }).setText(
+          `Ubicación registrada CLUES ${clues} · ${nombreUnidad} · ${etiquetaNivel} · ${cluesLat.toFixed(6)}, ${cluesLng.toFixed(6)}`
+        ))
+        .addTo(map));
+
+      if (hasGpsCoords && gpsLat !== null && gpsLng !== null) {
+        const bounds = new maplibregl.LngLatBounds([
+          [gpsLng, gpsLat],
+          [gpsLng, gpsLat],
+        ]);
+        bounds.extend([cluesLng, cluesLat]);
+        map.fitBounds(bounds, { padding: 48, maxZoom: 17, duration: 0 });
       }
+    }
 
-      if (hasCluesCoords && cluesLat !== null && cluesLng !== null) {
-        const cluesPopupHtml = `<strong>Ubicación registrada CLUES ${escapeHtml(
-          clues
-        )}</strong><br/>${escapeHtml(nombreUnidad)}<br/>${cluesLat.toFixed(
-          6
-        )}, ${cluesLng.toFixed(6)}`;
-
-        const cluesMarkerElement = document.createElement('span');
-        cluesMarkerElement.setAttribute(
-          'aria-label',
-          `Ubicación registrada de la CLUES ${clues}`
-        );
-        cluesMarkerElement.style.cssText = `
-          display:block;
-          width:22px;
-          height:22px;
-          border-radius:4px;
-          background:#611232;
-          border:3px solid #FFFFFF;
-          box-shadow:0 2px 8px rgba(0,0,0,0.4);
-          cursor:pointer;
-        `;
-
-        new Marker({ element: cluesMarkerElement, anchor: 'center' })
-          .setLngLat([cluesLng, cluesLat])
-          .setPopup(
-            new Popup({ offset: 14 }).setHTML(cluesPopupHtml)
-          )
-          .addTo(map);
-
-        map.addSource('gps-clues-route', {
-          type: 'geojson',
-          data: {
-            type: 'Feature',
-            properties: {},
-            geometry: {
-              type: 'LineString',
-              coordinates: [
-                [gpsLng, gpsLat],
-                [cluesLng, cluesLat],
-              ],
+    const onLoad = () => {
+      if (hasGpsCoords && gpsLat !== null && gpsLng !== null) {
+        if (gpsAccuracy !== null && gpsAccuracy > 0 && gpsAccuracy < 5000) {
+          const lat = gpsLat * Math.PI / 180;
+          const lng = gpsLng * Math.PI / 180;
+          const radius = gpsAccuracy / 6371000;
+          const coordinates = Array.from({ length: 64 }, (_, index) => {
+            const bearing = 2 * Math.PI * index / 64;
+            const pointLat = Math.asin(Math.sin(lat) * Math.cos(radius) +
+              Math.cos(lat) * Math.sin(radius) * Math.cos(bearing));
+            const pointLng = lng + Math.atan2(
+              Math.sin(bearing) * Math.sin(radius) * Math.cos(lat),
+              Math.cos(radius) - Math.sin(lat) * Math.sin(pointLat)
+            );
+            return [pointLng * 180 / Math.PI, pointLat * 180 / Math.PI];
+          });
+          coordinates.push(coordinates[0]);
+          map.addSource('gps-accuracy', {
+            type: 'geojson',
+            data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coordinates] } },
+          });
+          map.addLayer({
+            id: 'gps-accuracy-fill', type: 'fill', source: 'gps-accuracy',
+            paint: { 'fill-color': '#22C55E', 'fill-opacity': 0.12 },
+          });
+          map.addLayer({
+            id: 'gps-accuracy-outline', type: 'line', source: 'gps-accuracy',
+            paint: { 'line-color': '#22C55E', 'line-width': 1.5 },
+          });
+        }
+        if (hasCluesCoords && cluesLat !== null && cluesLng !== null) {
+          map.addSource('gps-clues-comparison', {
+            type: 'geojson',
+            data: {
+              type: 'Feature', properties: {},
+              geometry: { type: 'LineString', coordinates: [[gpsLng, gpsLat], [cluesLng, cluesLat]] },
             },
-          },
-        });
-        map.addLayer({
-          id: 'gps-clues-line',
-          type: 'line',
-          source: 'gps-clues-route',
-          paint: {
-            'line-color': '#A57F2C',
-            'line-width': 2,
-            'line-dasharray': [2, 2],
-          },
-        });
-
-        map.fitBounds(
-          [
-            [Math.min(gpsLng, cluesLng), Math.min(gpsLat, cluesLat)],
-            [Math.max(gpsLng, cluesLng), Math.max(gpsLat, cluesLat)],
-          ],
-          { padding: 48, maxZoom: 17, duration: 0 }
-        );
-      } else {
-        map.jumpTo({ center: [gpsLng, gpsLat], zoom: 17 });
+          });
+          map.addLayer({
+            id: 'gps-clues-comparison', type: 'line', source: 'gps-clues-comparison',
+            paint: { 'line-color': '#A57F2C', 'line-width': 2, 'line-dasharray': [3, 3] },
+          });
+        }
       }
-    });
-
-    requestAnimationFrame(() => map.resize());
+    };
+    map.on('load', onLoad);
+    const resizeObserver = new ResizeObserver(() => map.resize());
+    resizeObserver.observe(mapContainerRef.current);
 
     return () => {
+      resizeObserver.disconnect();
+      map.off('load', onLoad);
+      map.off('error', onError);
+      markers.forEach((marker) => marker.remove());
       map.remove();
-      mapInstanceRef.current = null;
     };
   }, [
-    viewMode,
     gpsLat,
     gpsLng,
     gpsAccuracy,
@@ -266,31 +204,11 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
     cluesLng,
     clues,
     nombreUnidad,
+    colorNivel,
+    etiquetaNivel,
+    hasGpsCoords,
     hasCluesCoords,
   ]);
-
-  // Proyección relativa para el modo vectorial sin conexión o respaldo
-  const vectorCoords = useMemo(() => {
-    if (!hasCluesCoords || cluesLat === null || cluesLng === null) {
-      return { gpsX: 180, gpsY: 120, cluesX: null, cluesY: null };
-    }
-    const minLat = Math.min(gpsLat, cluesLat);
-    const maxLat = Math.max(gpsLat, cluesLat);
-    const minLng = Math.min(gpsLng, cluesLng);
-    const maxLng = Math.max(gpsLng, cluesLng);
-    const spanLat = Math.max(maxLat - minLat, 0.0012);
-    const spanLng = Math.max(maxLng - minLng, 0.0012);
-    const padLat = spanLat * 0.35;
-    const padLng = spanLng * 0.35;
-
-    const project = (lat: number, lng: number) => ({
-      x: 40 + ((lng - (minLng - padLng)) / (spanLng + 2 * padLng)) * 280,
-      y: 200 - ((lat - (minLat - padLat)) / (spanLat + 2 * padLat)) * 160,
-    });
-    const g = project(gpsLat, gpsLng);
-    const c = project(cluesLat, cluesLng);
-    return { gpsX: g.x, gpsY: g.y, cluesX: c.x, cluesY: c.y };
-  }, [gpsLat, gpsLng, cluesLat, cluesLng, hasCluesCoords]);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -298,135 +216,38 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span className="h-3 w-3 rounded-full bg-[#22C55E] ring-2 ring-[#002F2A]" />
-            Ubicación detectada (GPS)
+            {hasGpsCoords ? 'Ubicación detectada (GPS)' : 'GPS pendiente'}
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="h-3 w-3 rounded-sm bg-[#611232] ring-2 ring-white" />
-            Ubicación registrada ({clues})
+            <span className="h-3 w-3 rounded-full ring-2 ring-white" style={{ backgroundColor: colorNivel }} />
+            {hasCluesCoords ? `Ubicación registrada (${clues})` : 'Sin ubicación registrada'}
+            {` · ${etiquetaNivel}`}
           </span>
         </div>
-
-        <button
-          type="button"
-          onClick={() =>
-            setViewMode((m) => (m === 'mapa' ? 'vector' : 'mapa'))
-          }
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-        >
-          <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{viewMode === 'mapa' ? 'Vista vectorial offline' : 'Vista cartográfica'}</span>
-        </button>
       </div>
 
-      {(tilesFailed || !isOnline) && viewMode === 'mapa' && (
-        <div className="flex items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-xs text-amber-900 border-b border-amber-200">
+      {!hasGpsCoords && (
+        <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-700">
+          {hasCluesCoords
+            ? 'Se muestra la ubicación registrada de la unidad. Activa el GPS para compararla con tu ubicación.'
+            : 'Vista general de México. Activa el GPS para mostrar tu ubicación; no hay coordenadas previas de la unidad.'}
+        </div>
+      )}
+
+      {mapError && (
+        <div role="alert" className="flex items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-xs text-amber-900 border-b border-amber-200">
           <span className="inline-flex items-center gap-1.5">
             <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Sin mosaicos cartográficos disponibles; puedes usar la vista vectorial de respaldo.
+            {mapError}
           </span>
-          <button
-            type="button"
-            onClick={() => setViewMode('vector')}
-            className="font-semibold underline whitespace-nowrap"
-          >
-            Cambiar a respaldo
-          </button>
         </div>
       )}
 
-      {viewMode === 'mapa' ? (
-        <div
-          ref={mapContainerRef}
-          className="h-72 sm:h-80 w-full bg-slate-100"
-          aria-label="Mapa de comparación entre ubicación GPS y ubicación registrada de la unidad médica"
-        />
-      ) : (
-        <div className="bg-[#002F2A] p-4 text-white">
-          <svg
-            viewBox="0 0 360 240"
-            className="w-full h-64 rounded-lg border border-emerald-900/60 bg-[#021D1A]"
-            role="img"
-            aria-label="Comparación vectorial sin conexión entre coordenadas GPS y CLUES"
-          >
-            <defs>
-              <pattern
-                id="grid-offline"
-                width="30"
-                height="30"
-                patternUnits="userSpaceOnUse"
-              >
-                <path
-                  d="M 30 0 L 0 0 0 30"
-                  fill="none"
-                  stroke="#0A3B34"
-                  strokeWidth="1"
-                />
-              </pattern>
-            </defs>
-            <rect width="360" height="240" fill="url(#grid-offline)" />
-
-            {vectorCoords.cluesX !== null && vectorCoords.cluesY !== null && (
-              <>
-                <line
-                  x1={vectorCoords.gpsX}
-                  y1={vectorCoords.gpsY}
-                  x2={vectorCoords.cluesX}
-                  y2={vectorCoords.cluesY}
-                  stroke="#A57F2C"
-                  strokeWidth="2"
-                  strokeDasharray="5 5"
-                />
-                <rect
-                  x={vectorCoords.cluesX - 8}
-                  y={vectorCoords.cluesY - 8}
-                  width="16"
-                  height="16"
-                  rx="3"
-                  fill="#611232"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.5"
-                />
-                <text
-                  x={vectorCoords.cluesX}
-                  y={vectorCoords.cluesY - 14}
-                  textAnchor="middle"
-                  fill="#F8FAFC"
-                  fontSize="10"
-                  fontWeight="600"
-                >
-                  CLUES {clues}
-                </text>
-              </>
-            )}
-
-            <circle
-              cx={vectorCoords.gpsX}
-              cy={vectorCoords.gpsY}
-              r="16"
-              fill="#22C55E"
-              fillOpacity="0.22"
-            />
-            <circle
-              cx={vectorCoords.gpsX}
-              cy={vectorCoords.gpsY}
-              r="8"
-              fill="#22C55E"
-              stroke="#FFFFFF"
-              strokeWidth="2.5"
-            />
-            <text
-              x={vectorCoords.gpsX}
-              y={vectorCoords.gpsY + 22}
-              textAnchor="middle"
-              fill="#86EFAC"
-              fontSize="10"
-              fontWeight="600"
-            >
-              Tu GPS actual
-            </text>
-          </svg>
-        </div>
-      )}
+      <div
+        ref={mapContainerRef}
+        className="h-72 sm:h-80 w-full bg-slate-100"
+        aria-label="Mapa de comparación entre ubicación GPS y ubicación registrada de la unidad médica"
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs tabular-nums">
         <div className="flex items-start gap-2">
@@ -434,7 +255,9 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
           <div>
             <div className="font-semibold text-slate-900">GPS detectado</div>
             <div className="text-slate-600">
-              {gpsLat.toFixed(6)}, {gpsLng.toFixed(6)}
+              {hasGpsCoords && gpsLat !== null && gpsLng !== null
+                ? `${gpsLat.toFixed(6)}, ${gpsLng.toFixed(6)}`
+                : 'Pendiente de activar'}
             </div>
             {gpsAccuracy !== null && (
               <div className="text-slate-500">
@@ -445,7 +268,7 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
         </div>
 
         <div className="flex items-start gap-2">
-          <MapPin className="h-4 w-4 text-[#611232] shrink-0 mt-0.5" aria-hidden="true" />
+          <MapPin className="h-4 w-4 shrink-0 mt-0.5" style={{ color: colorNivel }} aria-hidden="true" />
           <div>
             <div className="font-semibold text-slate-900">Registro CLUES</div>
             <div className="text-slate-600">
@@ -461,7 +284,9 @@ export const UnitLocationMap: React.FC<UnitLocationMapProps> = ({
           <div className="text-slate-700">
             {distanceMeters !== null
               ? `${distanceMeters.toLocaleString('es-MX')} metros`
-              : 'No calculable (sin coordenada previa)'}
+              : !hasGpsCoords
+                ? 'No calculable (falta GPS)'
+                : 'No calculable (sin coordenada previa)'}
           </div>
         </div>
       </div>

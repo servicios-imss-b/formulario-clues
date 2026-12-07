@@ -33,7 +33,7 @@ import { ScheduleMatrix } from '../components/ScheduleMatrix';
 import { UnitLocationMap } from '../components/UnitLocationMap';
 import { VerificationFields, verificationFieldId, verificationFieldValue, verificationSteps } from '../components/VerificationFields';
 import { buildFullAddress } from '../lib/fullAddress';
-import { getUnidadCatalogo } from '../lib/unidadesCatalogo';
+import { getCoordenadasRegistradas, getUnidadCatalogo } from '../lib/unidadesCatalogo';
 import { validarCapturista } from '../lib/capturista';
 import clavesPorEntidad from '../data/clues_por_entidad.json';
 
@@ -221,14 +221,7 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
                 telefono: '8002981150',
                 sitioWeb: 'https://imssbienestar.gob.mx/',
               },
-              coordenadasOriginales:
-                datos.latitud !== null && datos.longitud !== null
-                  ? {
-                      latitud: datos.latitud,
-                      longitud: datos.longitud,
-                      fuente: 'catalogo_clues',
-                    }
-                  : null,
+              coordenadasOriginales: null,
               horarios: [],
             };
             if (active) setCatalogoLocal(true);
@@ -242,29 +235,10 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
           );
           return;
         }
-
-        // Completa las coordenadas originales con el catálogo local de CLUES
-        // (columnas latitud/longitud del dataset) cuando el backend o el
-        // paquete offline no las incluyan.
-        const catalogoUnidad = getUnidadCatalogo(fetched.clues);
-        const catalogoLat = catalogoUnidad?.latitud;
-        const catalogoLng = catalogoUnidad?.longitud;
-        if (
-          catalogoLat != null &&
-          catalogoLng != null &&
-          (fetched.coordenadasOriginales?.latitud == null ||
-            fetched.coordenadasOriginales?.longitud == null)
-        ) {
-          fetched = {
-            ...fetched,
-            coordenadasOriginales: {
-              latitud: catalogoLat,
-              longitud: catalogoLng,
-              fuente: fetched.coordenadasOriginales?.fuente || 'catalogo_clues',
-            },
-          };
-        }
-
+        fetched = {
+          ...fetched,
+          coordenadasOriginales: getCoordenadasRegistradas(fetched.clues, fetched.coordenadasOriginales),
+        };
         setUnidad(fetched);
 
         const savedDraft = await getFormDraft(fetched.clues);
@@ -280,6 +254,16 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
             claveEntidad: wasEmpty ? initial.claveEntidad : savedDraft.claveEntidad,
             stepIndex: savedDraft.verificaciones ? savedDraft.stepIndex : 0,
             verificaciones: savedDraft.verificaciones ?? {},
+            coordenadas: {
+              ...savedDraft.coordenadas,
+              ...(savedDraft.coordenadas.latitudOriginal === null ||
+                  savedDraft.coordenadas.longitudOriginal === null
+                ? {
+                    latitudOriginal: initial.coordenadas.latitudOriginal,
+                    longitudOriginal: initial.coordenadas.longitudOriginal,
+                  }
+                : {}),
+            },
             identificacion: wasEmpty
               ? { ...initial.identificacion, ...savedDraft.identificacion,
                   cluesVerificada: savedDraft.identificacion.cluesVerificada ?? savedDraft.clues,
@@ -293,15 +277,6 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
               ? { ...savedDraft.direccion, claveEntidad: initial.direccion.claveEntidad,
                   claveMunicipio: initial.direccion.claveMunicipio, municipio: initial.direccion.municipio }
               : savedDraft.direccion,
-            coordenadas: {
-              ...savedDraft.coordenadas,
-              latitudOriginal:
-                savedDraft.coordenadas.latitudOriginal ??
-                initial.coordenadas.latitudOriginal,
-              longitudOriginal:
-                savedDraft.coordenadas.longitudOriginal ??
-                initial.coordenadas.longitudOriginal,
-            },
           });
           setRestoredDraftBanner(true);
         } else {
@@ -971,14 +946,15 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
           <div className="space-y-5">
             {draft.coordenadas.latitudCapturada === null ||
             draft.coordenadas.longitudCapturada === null ? (
+              <>
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-6 text-center space-y-5">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#002F2A] text-white">
                   <MapPin className="h-7 w-7 text-[#4ADE80]" aria-hidden="true" />
                 </div>
                 <p className="font-georgia text-base sm:text-lg text-[#002F2A] max-w-md mx-auto leading-relaxed">
-                  Vamos a verificar la ubicación de tu unidad médica. Activa la
-                  ubicación de tu dispositivo para identificar dónde te
-                  encuentras.
+                  El mapa muestra la ubicación registrada de tu CLUES cuando
+                  está disponible. Activa la ubicación de tu dispositivo para
+                  compararla con el lugar donde te encuentras.
                 </p>
 
                 {gpsError && (
@@ -1005,6 +981,17 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
                   </span>
                 </button>
               </div>
+              <UnitLocationMap
+                gpsLat={null}
+                gpsLng={null}
+                gpsAccuracy={null}
+                cluesLat={draft.coordenadas.latitudOriginal}
+                cluesLng={draft.coordenadas.longitudOriginal}
+                clues={unidad.clues}
+                nombreUnidad={draft.identificacion.nombreUnidad}
+                nivelAtencion={getUnidadCatalogo(unidad.clues)?.nivelAtencion ?? null}
+              />
+              </>
             ) : (
               <div className="space-y-5">
                 {draft.coordenadas.precisionMetros !== null &&
@@ -1041,7 +1028,7 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
                   cluesLng={draft.coordenadas.longitudOriginal}
                   clues={unidad.clues}
                   nombreUnidad={draft.identificacion.nombreUnidad}
-                  isOnline={isOnline}
+                  nivelAtencion={getUnidadCatalogo(unidad.clues)?.nivelAtencion ?? null}
                 />
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 space-y-4">

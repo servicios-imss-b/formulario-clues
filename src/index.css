@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 @layer base {
   :root {
@@ -33,7 +34,8 @@
 }
 
 /* Asegurar z-index limpio para mapas Leaflet dentro del flujo */
-.leaflet-container {
+.leaflet-container,
+.maplibregl-map {
   font-family: inherit;
   z-index: 1;
 }

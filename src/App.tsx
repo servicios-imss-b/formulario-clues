@@ -1,7 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import { Home, MapPin, RefreshCw, Shield } from 'lucide-react';
-import { auth } from './lib/firebase';
 import {
   getAllSyncQueueItems,
   getCapturista,
@@ -73,7 +71,6 @@ export default function App() {
   );
   const [entidades, setEntidades] = useState<EntidadResumen[]>([]);
   const [loadingEntidades, setLoadingEntidades] = useState(true);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [showStartupVideo, setShowStartupVideo] = useState(true);
   const [capturista, setCapturista] = useState<Capturista | null | undefined>(undefined);
   const [editingCapturista, setEditingCapturista] = useState(false);
@@ -129,13 +126,6 @@ export default function App() {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setFirebaseUser(u);
-    });
-    return () => unsub();
   }, []);
 
   useEffect(() => {
@@ -279,7 +269,6 @@ export default function App() {
         loadingEntidades={loadingEntidades}
         connectionStatus={connectionStatus}
         pendingCount={pendingCount}
-        firebaseUser={firebaseUser}
         onStartRegistro={() => navigate('/entidades')}
         onGoSync={() => navigate('/sincronizacion')}
       />

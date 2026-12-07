@@ -59,6 +59,9 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg,mp4}'],
+          // El catálogo local (CLUES, coordenadas y direcciones) se precarga
+          // completo para que el formulario funcione sin conexión.
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallback: `${base}index.html`,
           navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
           runtimeCaching: [

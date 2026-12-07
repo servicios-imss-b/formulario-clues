@@ -33,7 +33,7 @@ import { ScheduleMatrix } from '../components/ScheduleMatrix';
 import { UnitLocationMap } from '../components/UnitLocationMap';
 import { VerificationFields, verificationFieldId, verificationFieldValue, verificationSteps } from '../components/VerificationFields';
 import { buildFullAddress } from '../lib/fullAddress';
-import { getCoordenadasRegistradas, getUnidadCatalogo } from '../lib/unidadesCatalogo';
+import { getCoordenadasRegistradas, getDireccionCatalogo, getUnidadCatalogo } from '../lib/unidadesCatalogo';
 import { validarCapturista } from '../lib/capturista';
 import clavesPorEntidad from '../data/clues_por_entidad.json';
 
@@ -58,7 +58,26 @@ const STEP_TITLES = [
   'Fotografía de fachada',
 ];
 
+function mergeDireccion(
+  guardada: FormularioDraft['direccion'],
+  inicial: FormularioDraft['direccion']
+): FormularioDraft['direccion'] {
+  const resultado = { ...inicial };
+  (Object.keys(inicial) as Array<keyof FormularioDraft['direccion']>).forEach(
+    (clave) => {
+      const valor = guardada[clave];
+      if (typeof valor === 'string' && valor.trim() !== '') {
+        resultado[clave] = valor;
+      }
+    }
+  );
+  return resultado;
+}
+
 function buildInitialDraft(unidad: UnidadDetalle, capturista: Capturista): FormularioDraft {
+  const direccionCatalogo = getDireccionCatalogo(unidad.clues);
+  const claveInegiEstado = unidad.clues.trim().slice(0, 2).toUpperCase();
+
   return {
     clues: unidad.clues,
     capturista,
@@ -67,10 +86,8 @@ function buildInitialDraft(unidad: UnidadDetalle, capturista: Capturista): Formu
     updatedAt: new Date().toISOString(),
     identificacion: {
       cluesVerificada: unidad.clues,
-      claveInstitucion: unidad.identificacion?.claveInstitucion || '',
-      claveInegiEstado:
-        unidad.identificacion?.claveInegiEstado ||
-        unidad.entidad.claveInegiEstado,
+      claveInstitucion: 'IMB',
+      claveInegiEstado,
       nombreUnidad: unidad.nombreUnidad || '',
       nombreTipologia: unidad.identificacion?.nombreTipologia || '',
       nombreTipoEstablecimiento:
@@ -79,17 +96,33 @@ function buildInitialDraft(unidad: UnidadDetalle, capturista: Capturista): Formu
       estatusOperacion: getUnidadCatalogo(unidad.clues)?.estatusOperacion || '',
     },
     direccion: {
-      numeroExterior: unidad.direccion?.numeroExterior || '',
-      tipoVialidad: unidad.direccion?.tipoVialidad || '',
-      vialidad: unidad.direccion?.vialidad || '',
-      tipoAsentamiento: unidad.direccion?.tipoAsentamiento || '',
-      asentamiento: unidad.direccion?.asentamiento || '',
+      numeroExterior:
+        unidad.direccion?.numeroExterior ||
+        direccionCatalogo?.numeroExterior ||
+        '',
+      tipoVialidad:
+        unidad.direccion?.tipoVialidad ||
+        direccionCatalogo?.tipoVialidad ||
+        '',
+      vialidad:
+        unidad.direccion?.vialidad || direccionCatalogo?.vialidad || '',
+      tipoAsentamiento:
+        unidad.direccion?.tipoAsentamiento ||
+        direccionCatalogo?.tipoAsentamiento ||
+        '',
+      asentamiento:
+        unidad.direccion?.asentamiento ||
+        direccionCatalogo?.asentamiento ||
+        '',
       claveMunicipio: unidad.direccion?.claveMunicipio || unidad.claveMunicipio,
       municipio: unidad.direccion?.municipio || unidad.municipio,
       claveEntidad:
         unidad.direccion?.claveEntidad || unidad.entidad.claveEntidad,
       entidad: unidad.direccion?.entidad || unidad.entidad.nombre,
-      codigoPostal: unidad.direccion?.codigoPostal || '',
+      codigoPostal:
+        unidad.direccion?.codigoPostal ||
+        direccionCatalogo?.codigoPostal ||
+        '',
       pais: unidad.direccion?.pais || 'México',
       telefono: unidad.direccion?.telefono || '8002981150',
       sitioWeb: unidad.direccion?.sitioWeb || 'https://imssbienestar.gob.mx/',
@@ -249,11 +282,69 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
             !savedDraft.identificacion.claveInstitucion &&
             !savedDraft.identificacion.nombreTipologia &&
             !savedDraft.direccion.municipio;
+
+          const identificacion = {
+            ...initial.identificacion,
+            ...savedDraft.identificacion,
+            cluesVerificada:
+              savedDraft.identificacion.cluesVerificada ?? savedDraft.clues,
+            // La institución y la clave del estado se derivan siempre de la
+            // CLUES capturada, sin importar lo que traiga el borrador.
+            claveInstitucion: 'IMB',
+            claveInegiEstado: initial.identificacion.claveInegiEstado,
+            nombreUnidad:
+              savedDraft.identificacion.nombreUnidad ||
+              initial.identificacion.nombreUnidad,
+            nombreTipologia:
+              savedDraft.identificacion.nombreTipologia ||
+              initial.identificacion.nombreTipologia,
+            estatusOperacion:
+              savedDraft.identificacion.estatusOperacion ||
+              initial.identificacion.estatusOperacion,
+          };
+
+          const direccion = mergeDireccion(
+            savedDraft.direccion,
+            initial.direccion
+          );
+
+          const verificaciones = { ...(savedDraft.verificaciones ?? {}) };
+          if (
+            savedDraft.identificacion.claveInstitucion !==
+            identificacion.claveInstitucion
+          ) {
+            verificaciones['identificacion.claveInstitucion'] = false;
+          }
+          if (
+            savedDraft.identificacion.claveInegiEstado !==
+            identificacion.claveInegiEstado
+          ) {
+            verificaciones['identificacion.claveInegiEstado'] = false;
+          }
+          const camposDireccion = [
+            'numeroExterior',
+            'tipoVialidad',
+            'vialidad',
+            'tipoAsentamiento',
+            'asentamiento',
+            'codigoPostal',
+          ] as const;
+          let direccionCambio = false;
+          camposDireccion.forEach((campo) => {
+            if (savedDraft.direccion[campo] !== direccion[campo]) {
+              direccionCambio = true;
+              verificaciones[`direccion.${campo}`] = false;
+            }
+          });
+          if (direccionCambio) {
+            verificaciones['direccion.fullAddress'] = false;
+          }
+
           setDraft({
             ...savedDraft,
             claveEntidad: wasEmpty ? initial.claveEntidad : savedDraft.claveEntidad,
             stepIndex: savedDraft.verificaciones ? savedDraft.stepIndex : 0,
-            verificaciones: savedDraft.verificaciones ?? {},
+            verificaciones,
             coordenadas: {
               ...savedDraft.coordenadas,
               ...(savedDraft.coordenadas.latitudOriginal === null ||
@@ -264,19 +355,8 @@ export const ProgressiveFormPage: React.FC<ProgressiveFormPageProps> = ({
                   }
                 : {}),
             },
-            identificacion: wasEmpty
-              ? { ...initial.identificacion, ...savedDraft.identificacion,
-                  cluesVerificada: savedDraft.identificacion.cluesVerificada ?? savedDraft.clues,
-                  nombreUnidad: initial.identificacion.nombreUnidad,
-                  nombreTipologia: initial.identificacion.nombreTipologia,
-                  estatusOperacion: initial.identificacion.estatusOperacion }
-              : { ...savedDraft.identificacion,
-                  cluesVerificada: savedDraft.identificacion.cluesVerificada ?? savedDraft.clues,
-                  estatusOperacion: savedDraft.identificacion.estatusOperacion ?? initial.identificacion.estatusOperacion },
-            direccion: wasEmpty
-              ? { ...savedDraft.direccion, claveEntidad: initial.direccion.claveEntidad,
-                  claveMunicipio: initial.direccion.claveMunicipio, municipio: initial.direccion.municipio }
-              : savedDraft.direccion,
+            identificacion,
+            direccion,
           });
           setRestoredDraftBanner(true);
         } else {

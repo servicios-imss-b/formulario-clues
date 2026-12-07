@@ -1,5 +1,6 @@
 import unidadesCatalogo from '../data/unidades_catalogo.json';
 import coordenadasClues from '../data/coordenadas_clues.json';
+import direccionesClues from '../data/direcciones_clues.json';
 import type { UnidadDetalle } from '../types/clues';
 
 interface UnidadCatalogo {
@@ -13,8 +14,18 @@ interface UnidadCatalogo {
   nivelAtencion: string;
 }
 
+export interface DireccionCatalogo {
+  numeroExterior: string;
+  tipoVialidad: string;
+  vialidad: string;
+  tipoAsentamiento: string;
+  asentamiento: string;
+  codigoPostal: string;
+}
+
 const catalogo: Record<string, string[]> = unidadesCatalogo;
 const coordenadas: Record<string, number[]> = coordenadasClues;
+const direcciones: Record<string, DireccionCatalogo> = direccionesClues;
 
 export function getCoordenadasRegistradas(
   clues: string,
@@ -34,4 +45,8 @@ export function getUnidadCatalogo(clues: string): UnidadCatalogo | undefined {
   if (!datos) return undefined;
   const [nombreUnidad, nombreTipologia, claveEntidad, entidad, claveMunicipio, municipio, estatusOperacion, nivelAtencion] = datos;
   return { nombreUnidad, nombreTipologia, claveEntidad, entidad, claveMunicipio, municipio, estatusOperacion, nivelAtencion };
+}
+
+export function getDireccionCatalogo(clues: string): DireccionCatalogo | undefined {
+  return direcciones[clues.trim().toUpperCase()];
 }
